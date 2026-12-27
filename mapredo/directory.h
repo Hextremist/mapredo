@@ -21,6 +21,7 @@
 
 #include <sys/types.h>
 #include <dirent.h>
+#include <string>
 
 /**
  * Directory handling code, wraps plain C
