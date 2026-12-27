@@ -31,6 +31,9 @@ namespace mapredo
     class configuration : public std::vector<std::unique_ptr<config_parameter>>
     {
     public:
+	/** Request a final merge in key order, as with --sort. */
+	bool sort_output = false;
+
 	/**
 	 * Add a settable configuration parameter for the mapreducer.
 	 * @param name the name of the configuration parameter.

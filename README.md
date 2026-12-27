@@ -40,4 +40,10 @@ Some of the current limitations are:
 
     wget https://www.gutenberg.org/files/100/100-0.txt
     cat 100-0.txt | mapredo wordcount
-    cat 100-0.txt | mapredo wordcount | mapredo --sort numvalue
+    cat 100-0.txt | mapredo wordcount | mapredo numvalue
+
+The `numvalue` plugin sorts by numeric value in ascending order by default.
+Use `mapredo --rsort numvalue` for the most frequent words first.
+
+Plugins can request sorted output by setting `config.sort_output = true` in
+`setup_configuration(mapredo::configuration& config)`.

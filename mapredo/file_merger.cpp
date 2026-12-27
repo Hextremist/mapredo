@@ -337,8 +337,8 @@ file_merger::do_merge (const merge_mode mode, prefered_output* alt_output,
 	    }
 	    else
 	    {
-		int cmp = nproc->compare (*next_key);
-		if (cmp < 0)
+		const auto cmp = nproc->compare (*next_key);
+		if (reverse ? cmp > 0 : cmp < 0)
 		{
 		    queue.pop();
 		    queue.push (proc);

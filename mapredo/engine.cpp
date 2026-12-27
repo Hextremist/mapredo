@@ -186,9 +186,21 @@ engine::complete_input (input_buffer* data)
     wait_consumers (_consumers);
 }
 
+static bool sort_output (mapredo::base& mapreducer)
+{
+    if (settings::instance().sort_output()) return true;
+
+    mapredo::configuration config;
+    mapreducer.setup_configuration (config);
+    return config.sort_output;
+}
+
 void
 engine::reduce()
 {
+    auto& mapreducer (_plugin_loader.get());
+    const bool sorted = sort_output (mapreducer);
+
     for (size_t i = 0; i < _parallel; i++)
     {
 	std::list<std::string> tmpfiles;
@@ -197,7 +209,7 @@ engine::reduce()
 	{
 	    consumer.append_tmpfiles (i, tmpfiles);
 	}
-	if (tmpfiles.size() == 1 && settings::instance().sort_output())
+	if (tmpfiles.size() == 1 && sorted)
 	{
 	    _files_final_merge.emplace_back (tmpfiles.front());
 	}
@@ -212,8 +224,7 @@ engine::reduce()
     }
     _consumers.clear();
 
-    auto& mapreducer (_plugin_loader.get());
-    if (settings::instance().sort_output()) merge_sorted (mapreducer);
+    if (sorted) merge_sorted (mapreducer);
     else merge_grouped (mapreducer);
 }
 
@@ -245,9 +256,12 @@ engine::reduce_existing_files()
 	    lists[atoi(period+2)%_parallel].push_back (_tmpdir + "/" + file);
 	}
 
+	auto& mapreducer (_plugin_loader.get());
+	const bool sorted = sort_output (mapreducer);
+
 	for (auto& tmpfiles: lists)
 	{
-	    if (tmpfiles.size() == 1 && settings::instance().sort_output())
+	    if (tmpfiles.size() == 1 && sorted)
 	    {
 		_files_final_merge.push_back (tmpfiles.front());
 	    }
@@ -261,9 +275,7 @@ engine::reduce_existing_files()
 	    }
 	}
 
-	auto& mapreducer (_plugin_loader.get());
-
-	if (settings::instance().sort_output()) merge_sorted (mapreducer);
+	if (sorted) merge_sorted (mapreducer);
 	else merge_grouped (mapreducer);
     }
     catch (...)
