@@ -41,3 +41,18 @@ Some of the current limitations are:
     wget https://www.gutenberg.org/files/100/100-0.txt
     cat 100-0.txt | mapredo wordcount
     cat 100-0.txt | mapredo wordcount | mapredo --sort numvalue
+
+### Saving reduce results
+
+    mapredo --output counts wordcount < 100-0.txt
+    mapredo --sort --no-compression -o sorted-counts wordcount < 100-0.txt
+
+`-o DIR` or `--output DIR` creates a new directory and leaves stdout empty.
+Use a fresh path for each run. Each non-empty partition produces a
+`part-N.snappy` file in Mapredo's block format (a 32-bit little-endian
+compressed length followed by a Snappy block). Use `--no-compression` for
+plain text files named `part-N`.
+
+`--sort` and `--rsort` produce a single globally sorted part. You can also
+use `--output` with `--reduce-only` by writing outside the temporary input
+directory. Without `--output`, results go to stdout.

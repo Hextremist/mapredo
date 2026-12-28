@@ -71,6 +71,9 @@ engine::engine (const std::string& plugin,
     {
 	if (!directory::exists(_tmpdir)) directory::create (_tmpdir);
     }
+
+    const auto& output_dir = settings::instance().output_dir();
+    if (!output_dir.empty()) directory::create (output_dir);
 }
 
 engine::~engine()
@@ -294,6 +297,21 @@ engine::merge_grouped (mapredo::base& mapreducer)
 	    iter->merge();
 	    return;
 	}
+    }
+
+    // Each partition can write its result directly, without a stdout sink
+    // or a second pass over the result files.
+    if (!settings::instance().output_dir().empty())
+    {
+	std::vector<std::future<void>> writers;
+	for (auto& merger: _mergers)
+	{
+	    writers.push_back (std::async (std::launch::async,
+					   &file_merger::merge, &merger));
+	}
+	for (auto& writer: writers) writer.get();
+	_mergers.clear();
+	return;
     }
 
     prefered_stdout_output prefered_sink;

@@ -138,6 +138,7 @@ private:
     mapredo::base& _reducer;
     static const size_t _buffer_size = 0x10000;
     size_t _max_open_files;
+    size_t _index;
     size_t _num_merged_files = 0;
     std::string _file_prefix;
     int _tmpfile_id = 0;

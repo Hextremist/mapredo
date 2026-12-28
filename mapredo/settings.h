@@ -43,6 +43,9 @@ public:
     bool keep_tmpfiles() const {return _keep_tmpfiles;}
     /** Indicate whether temporary files should be kept or not */
     void set_keep_tmpfiles (const bool on = true) {_keep_tmpfiles = on;}
+    /** Directory for reduce results, or empty for standard output. */
+    const std::string& output_dir() const {return _output_dir;}
+    void set_output_dir (const std::string& path) {_output_dir = path;}
     /** @return true if output should be fully sorted */
     bool sort_output() const {return _sort_output;}
     /** Set or unset fully sorted output */
@@ -63,6 +66,7 @@ private:
     bool _keep_tmpfiles = false;
     bool _sort_output = false;
     bool _reverse_sort = false;
+    std::string _output_dir;
 };
 
 #endif
