@@ -23,6 +23,8 @@
 #else
 #include <windows.h>
 #endif
+#include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <cerrno>
 #include <climits>
@@ -30,9 +32,12 @@
 #include <getopt.h>
 #include <chrono>
 #include <iostream>
+#include <memory>
 #include <thread>
 #include <stdexcept>
 #include <string>
+#include <system_error>
+#include <vector>
 
 #include <mapredo/settings.h>
 #include <mapredo/engine.h>
@@ -87,6 +92,73 @@ static void reduce (const std::string& plugin_file,
     }
 }
 
+static std::vector<std::string> input_files (const std::string& path)
+{
+    if (path.empty() || !directory::exists (path)) return {path};
+
+    std::vector<std::string> files;
+    for (const char* name: directory (path))
+    {
+        if (name[0] == '.') continue;
+        const std::string file = path + "/" + name;
+#ifdef _WIN32
+        const DWORD attr = GetFileAttributesA (file.c_str());
+        if (attr == INVALID_FILE_ATTRIBUTES)
+            throw std::system_error (GetLastError(), std::system_category(),
+                                     "Can not inspect " + file);
+        if (attr & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))
+            continue;
+#else
+        struct stat info;
+        if (lstat (file.c_str(), &info) != 0)
+            throw std::system_error (errno, std::generic_category(),
+                                     "Can not inspect " + file);
+        if (!S_ISREG(info.st_mode)) continue;
+#endif
+        files.push_back (file);
+    }
+    std::sort (files.begin(), files.end());
+    return files;
+}
+
+static bool read_input (engine& mapper, input_buffer*& buffer,
+                        const std::string& path)
+{
+    std::unique_ptr<FILE, int (*)(FILE*)> file (
+        path.empty() ? nullptr : fopen (path.c_str(), "r"), fclose);
+    if (!path.empty() && !file)
+        throw std::system_error (errno, std::generic_category(),
+                                 "Can not open input file " + path);
+    FILE* fp = file ? file.get() : stdin;
+
+    bool has_input = false;
+    for (;;)
+    {
+        const size_t space = buffer->capacity() - buffer->end();
+        const size_t bytes = fread (buffer->get() + buffer->end(), 1, space, fp);
+        if (ferror (fp))
+            throw std::system_error (errno, std::generic_category(),
+                                     "Can not read " + (path.empty() ? "stdin" : path));
+
+        // Each file can have its own UTF-8 header.
+        if (!has_input && bytes >= 3 && memcmp (buffer->get(), "\xef\xbb\xbf", 3) == 0)
+            buffer->start() = 3;
+        buffer->end() += bytes;
+        if (buffer->end() == buffer->start())
+        {
+            buffer->start() = buffer->end() = 0;
+            return has_input;
+        }
+
+        // Finish the last record before handing the buffer to the next file.
+        if (bytes < space && buffer->get()[buffer->end() - 1] != '\n')
+            buffer->get()[buffer->end()++] = '\n';
+        buffer = mapper.provide_input_data (buffer);
+        if (bytes < space) return true;
+        has_input = true;
+    }
+}
+
 static void run (const std::string& plugin_file,
 		 const std::string& input_file,
 		 const std::string& work_dir,
@@ -97,70 +169,31 @@ static void run (const std::string& plugin_file,
 		 const int max_files,
 		 const bool map_only)
 {
+    const auto files = input_files (input_file);
     engine mapred_engine (plugin_file, work_dir, subdir, parallel, buffer_size,
-			  max_files);
-    size_t bytes;
-    bool first = true;
-    std::chrono::high_resolution_clock::time_point start_time;    
+                          max_files);
     input_buffer* buffer = mapred_engine.prepare_input();
-    FILE* fp = stdin;
-
-    if (input_file.size())
+    auto start_time = std::chrono::high_resolution_clock::now();
+    if (verbose)
     {
-	fp = fopen (input_file.c_str(), "r");
-	if (!fp)
-	{
-	    char err[80];
-#ifdef _WIN32
-		strerror_s(err, sizeof(err), errno);
-#endif
-		throw std::runtime_error
-			(std::string("Can not open input file: ")
-#ifndef _WIN32
-			+ strerror_r(errno, err, sizeof(err))
-#else
-			= err
-#endif
-			);
-	}
+        std::ostringstream stream;
+
+        stream << plugin_file << ":\n"
+               << " Using working directory " << work_dir << "\n"
+               << " Sort buffer size is " << buffer_size << " bytes.\n"
+               << " Using " << parallel << " threads,  with HW"
+               << " concurrency at "
+               << std::thread::hardware_concurrency() << "\n";
+        std::cerr << stream.str();
     }
 
-    while ((bytes = fread(buffer->get() + buffer->end(), 1,
-			  buffer->capacity() - buffer->end(), fp)) > 0)
+    bool has_input = false;
+    for (const auto& file: files)
     {
-	buffer->end() += bytes;
-	if (first)
-	{
-	    first = false;
-
-	    // Skip any Windows style UTF-8 header
-	    unsigned char u8header[] = {0xef, 0xbb, 0xbf};
-	    if (buffer->end() - buffer->start() >= 3
-		&& memcmp(buffer->get() + buffer->start(), u8header, 3) == 0)
-	    {
-		buffer->start() += 3;
-	    }
-	    start_time = std::chrono::high_resolution_clock::now();
-	    if (verbose)
-	    {
-		std::ostringstream stream;
-
-		stream << plugin_file << ":\n"
-		       << " Using working directory " << work_dir << "\n"
-		       << " Sort buffer size is " << buffer_size << " bytes.\n"
-		       << " Using " << parallel << " threads,  with HW"
-		       << " concurrency at "
-		       << std::thread::hardware_concurrency() << "\n";
-		std::cerr << stream.str();
-	    }
-	}
-
-	buffer = mapred_engine.provide_input_data (buffer);
+        if (read_input (mapred_engine, buffer, file)) has_input = true;
     }
-
     mapred_engine.complete_input (buffer);
-
-    if (first) return; // no input
+    if (!has_input) return;
 
     if (verbose)
     {
@@ -195,7 +228,7 @@ static void usage (const char* program)
         << "  -b, --buffer-size SIZE    Buffer size to use\n"
         << "  -f, --max-open-files N    Maximum number of open files\n"
         << "  -j, --threads N           Number of threads to use\n"
-        << "  -i, --input FILE          Input file (default: standard input)\n"
+        << "  -i, --input PATH          Input file or directory (default: standard input)\n"
         << "      --verbose             Verbose output\n"
         << "      --no-compression      Disable compression\n"
         << "      --keep-tmpfiles       Keep temporary files after completion\n"

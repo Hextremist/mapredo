@@ -1,4 +1,9 @@
 
+add_test (NAME input_directory COMMAND ${CMAKE_COMMAND}
+  -Dmapredo=$<TARGET_FILE:mapredo>
+  -Dwordcount=$<TARGET_FILE:wordcount>
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/input.cmake)
+
 add_executable(unittests
   buffer_trader.cpp
   data_reader.cpp

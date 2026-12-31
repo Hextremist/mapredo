@@ -41,6 +41,7 @@ public:
 	bool get_next_file();
 	std::tr2::sys::path _path;
 	std::tr2::sys::directory_iterator _dir;
+	std::string _filename;
     };
 
     /**
