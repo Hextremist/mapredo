@@ -3,9 +3,13 @@ add_executable(unittests
   buffer_trader.cpp
   data_reader.cpp
   plugin.cpp
+  sort_and_group.cpp
   test.cpp
   ../mapredo/directory.cpp
   ../mapredo/buffer_trader.cpp
+  ../mapredo/settings.cpp
+  ../mapredo/sorter.cpp
+  ../mapredo/sorter_buffer.cpp
   ../mapredo/errno_message.cpp)
 
 target_link_libraries(unittests
