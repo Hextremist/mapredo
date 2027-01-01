@@ -196,6 +196,7 @@ static void usage (const char* program)
         << "  -f, --max-open-files N    Maximum number of open files\n"
         << "  -j, --threads N           Number of threads to use\n"
         << "  -i, --input FILE          Input file (default: standard input)\n"
+        << "  -o, --output DIR          Write reduce results to a new directory (default: stdout)\n"
         << "      --verbose             Verbose output\n"
         << "      --no-compression      Disable compression\n"
         << "      --keep-tmpfiles       Keep temporary files after completion\n"
@@ -270,6 +271,7 @@ main (int argc, char* argv[])
         {"max-open-files", required_argument, nullptr, 'f'},
         {"threads", required_argument, nullptr, 'j'},
         {"input", required_argument, nullptr, 'i'},
+        {"output", required_argument, nullptr, 'o'},
         {"verbose", no_argument, nullptr, OPT_VERBOSE},
         {"no-compression", no_argument, nullptr, OPT_NO_COMPRESSION},
         {"keep-tmpfiles", no_argument, nullptr, OPT_KEEP_TMPFILES},
@@ -286,7 +288,7 @@ main (int argc, char* argv[])
     {
         opterr = 0;
         int option;
-        while ((option = getopt_long (argc, argv, "s:d:b:f:j:i:h", long_options, nullptr)) != -1)
+        while ((option = getopt_long (argc, argv, "s:d:b:f:j:i:o:h", long_options, nullptr)) != -1)
         {
             switch (option)
             {
@@ -296,6 +298,10 @@ main (int argc, char* argv[])
             case 'f': max_files = parse_int (optarg, "max-open-files"); break;
             case 'j': parallel = static_cast<uint16_t> (parse_int (optarg, "threads")); break;
             case 'i': inputfile = optarg; break;
+            case 'o':
+                if (!*optarg) throw std::runtime_error ("Missing output directory");
+                config.set_output_dir (optarg);
+                break;
             case 'h': usage (argv[0]); return 0;
             case OPT_VERBOSE: verbose = true; break;
             case OPT_NO_COMPRESSION: no_compression = true; break;
@@ -329,10 +335,26 @@ main (int argc, char* argv[])
             throw std::runtime_error ("Options --map-only and --reduce-only are mutually exclusive");
         if (sort && reverse_sort)
             throw std::runtime_error ("Options --sort and --rsort are mutually exclusive");
+        if (map_only && !config.output_dir().empty())
+            throw std::runtime_error ("Options --map-only and --output are mutually exclusive");
         if (map_only && subdir.empty())
             throw std::runtime_error ("Option --map-only cannot be used without --subdir");
         if (reduce_only && subdir.empty())
             throw std::runtime_error ("Option --reduce-only cannot be used without --subdir");
+
+#ifndef _WIN32
+        // The reduce-only input directory is scanned and removed by the engine.
+        // Compare directories by identity so aliases and relative paths work.
+        if (reduce_only && !config.output_dir().empty())
+        {
+            std::string path = config.output_dir();
+            struct stat input, parent;
+            if (stat ((work_dir + "/" + subdir).c_str(), &input) == 0 &&
+                stat (dirname (&path[0]), &parent) == 0 &&
+                input.st_dev == parent.st_dev && input.st_ino == parent.st_ino)
+                throw std::runtime_error ("--output must be outside the reduce-only input directory");
+        }
+#endif
 
         if (verbose) config.set_verbose();
         if (!no_compression) config.set_compressed();

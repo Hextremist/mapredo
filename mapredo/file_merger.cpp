@@ -35,6 +35,7 @@ file_merger::file_merger (mapredo::base& reducer,
 			  const size_t max_open_files) :
     _reducer (reducer),
     _max_open_files (max_open_files),
+    _index (settings::instance().sort_output() ? 0 : index),
     _tmpfiles (tmpfiles)
 {
     std::ostringstream filename;
@@ -58,8 +59,10 @@ file_merger::file_merger (mapredo::base& reducer,
 file_merger::file_merger (file_merger&& other) :
     _reducer (other._reducer),
     _max_open_files (other._max_open_files),
+    _index (other._index),
     _file_prefix (std::move(other._file_prefix)),
-    _tmpfiles (std::move(other._tmpfiles))
+    _tmpfiles (std::move(other._tmpfiles)),
+    _compressor (std::move(other._compressor))
 {}
 
 file_merger::~file_merger()
@@ -231,7 +234,9 @@ file_merger::do_merge (const merge_mode mode, prefered_output* alt_output,
 
     _num_merged_files++;
 
-    if (_tmpfiles.empty() && mode == TO_OUTPUT) // last_merge, run reducer
+    const bool final_output = _tmpfiles.empty() && mode == TO_OUTPUT;
+    const auto& config = settings::instance();
+    if (final_output && config.output_dir().empty())
     {
         if (settings::instance().verbose())
         {
@@ -246,14 +251,13 @@ file_merger::do_merge (const merge_mode mode, prefered_output* alt_output,
 	}
 	flush();
     }
-    else if (_reducer.reducer_can_combine()
+    else if (final_output || _reducer.reducer_can_combine()
 	     || (_tmpfiles.empty() && mode == TO_SINGLE_FILE))
     {
-	tmpfile_collector collector
-	    (_file_prefix, _tmpfile_id,
-             (_tmpfiles.empty() && mode == TO_SINGLE_FILE)
-             ? alt_output
-	     : nullptr);
+	const std::string name = final_output
+	    ? config.output_dir() + "/part-" + std::to_string (_index)
+	    : _file_prefix + std::to_string (_tmpfile_id++);
+	tmpfile_collector collector (name, _tmpfiles.empty() ? alt_output : nullptr);
 	mapredo::valuelist<T> list (queue);
 
 	while (!queue.empty())
@@ -261,8 +265,8 @@ file_merger::do_merge (const merge_mode mode, prefered_output* alt_output,
             static_cast<mapredo::mapreducer<T>&>(_reducer).reduce
                 (list.get_key(), list, collector);
 	}
-        collector.flush();
-	_tmpfiles.emplace_back (collector.filename()); // add merged file
+	collector.close();
+	if (!final_output) _tmpfiles.emplace_back (collector.filename());
     }
     else // no reduction
     {

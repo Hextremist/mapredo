@@ -17,45 +17,37 @@
 #ifndef _HEXTREME_MAPREDO_TMPFILE_COLLECTOR_H
 #define _HEXTREME_MAPREDO_TMPFILE_COLLECTOR_H
 
+#include "compression.h"
 #include "settings.h"
 #include "prefered_output.h"
 #include "rcollector.h"
 #include "errno_message.h"
 
 /**
- * A collector class that writes to a temporary file
+ * A collector class that writes to a temporary or final result file
  */
 class tmpfile_collector : public mapredo::rcollector
 {
 public:
-    tmpfile_collector (const std::string& file_prefix,
-		       int& tmpfile_id,
-		       prefered_output* alt_output) :
+    tmpfile_collector (const std::string& name, prefered_output* alt_output) :
 	_compressed (settings::instance().compressed()),
+	_filename (name + (_compressed ? ".snappy" : "")),
 	_prefered_output (alt_output)
     {
-	std::ofstream outfile;
-
-	_filename_stream << file_prefix << tmpfile_id++;
-	if (_compressed)
+	if (_compressed) _coutbuffer.reset (new char[0x15000]);
+	_outfile.open (_filename, std::ofstream::binary);
+	if (!_outfile)
 	{
-	    _filename_stream << ".snappy";
-            _coutbuffer.reset (new char[0x15000]);
+	    throw std::invalid_argument
+		(errno_message("Unable to open " + _filename + " for writing", errno));
 	}
-	_outfile.open (_filename_stream.str(), std::ofstream::binary);
-        if (!_outfile)
-        {
-            throw std::invalid_argument
-                (errno_message("Unable to open " + _filename_stream.str()
-			       + " for writing", errno));
-        }
-
     }
-    ~tmpfile_collector() {_outfile.close();}
 
     /** Collect data from reducer */
     virtual void collect (const char* line, const size_t length) final
     {
+	if (length >= _buffer_size)
+	    throw std::runtime_error ("Record too large for " + _filename);
 	if (_buffer_pos + length >= _buffer_size) flush_internal();
 	memcpy (_buffer + _buffer_pos, line, length);
 	_buffer_pos += length;
@@ -96,10 +88,14 @@ public:
 	_reserved_bytes = 0;
     }
 
-    void flush() {if (_buffer_pos > 0) flush_internal();}
+    void close() {
+	if (_buffer_pos > 0) flush_internal();
+	_outfile.close();
+	if (!_outfile) throw std::runtime_error ("Unable to write " + _filename);
+    }
 
-    /** @returns the name of the temporary file */
-    std::string filename() {return _filename_stream.str();}
+    /** @returns the name of the output file */
+    const std::string& filename() const {return _filename;}
 
 private:
     void flush_internal() {
@@ -109,10 +105,8 @@ private:
 	    if (_compressed)
 	    {
 		_coutbufpos = 0x15000;
-		_compressor->compress (_buffer,
-				       _buffer_pos,
-				       _coutbuffer.get(),
-				       _coutbufpos);
+		_compressor.compress (_buffer, _buffer_pos,
+			      _coutbuffer.get(), _coutbufpos);
 		_outfile.write (_coutbuffer.get(), _coutbufpos);
 	    }
 	    else _outfile.write (_buffer, _buffer_pos);
@@ -122,10 +116,10 @@ private:
 
     static const size_t _buffer_size = 0x10000;
 
-    std::ostringstream _filename_stream;
     const bool _compressed;
+    const std::string _filename;
     std::ofstream _outfile;
-    std::unique_ptr<compression> _compressor;
+    compression _compressor;
     char _buffer[_buffer_size];
     std::unique_ptr<char[]> _coutbuffer;
     size_t _buffer_pos = 0;
