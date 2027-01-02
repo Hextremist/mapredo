@@ -17,6 +17,7 @@
 #ifndef _HEXTREME_MAPREDO_SORTER_BUFFER_H
 #define _HEXTREME_MAPREDO_SORTER_BUFFER_H
 
+#include <algorithm>
 #include <cstring>
 #include <vector>
 #include <iostream>
@@ -86,6 +87,35 @@ public:
 	_buffer_used += totalsize;
 	_buffer[_buffer_used - 1] = '\n';
 	++_lookup_used;
+    }
+
+    /** Sort the used entries unless the mapper already emitted them in order. */
+    template<class Compare>
+    void sort (Compare before) {
+	auto in_order = [this, before](size_t i) {
+	    const auto& left = _lookup[i - 1];
+	    const auto& right = _lookup[i];
+	    if (before(left, right)) return true;
+
+	    // std::sort may reorder distinct values of the same key.
+	    // Only byte-identical records can safely tie on this path.
+	    return left.keylen() == right.keylen()
+		&& left.size() == right.size()
+		&& std::memcmp(left.keyvalue(), right.keyvalue(),
+			       left.size()) == 0;
+	};
+
+	// Check from both ends so a late inversion also falls back quickly.
+	for (size_t i = 1, j = _lookup_used; i < j; ++i)
+	{
+	    --j;
+	    if (!in_order(i) || (i != j && !in_order(j)))
+	    {
+		auto first = _lookup.begin();
+		std::sort (first, first + _lookup_used, before);
+		return;
+	    }
+	}
     }
 
     /** @return true if buffer size vs lookup vector size is tuned */

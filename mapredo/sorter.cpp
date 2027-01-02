@@ -15,6 +15,7 @@
  */
 
 #include <algorithm>
+#include <functional>
 #include <sstream>
 #include <stdexcept>
 #include <thread>
@@ -122,60 +123,35 @@ sorter::flush()
     switch (_type)
     {
     case mapredo::base::STRING:
-	if (!_reverse)
-	{
-	    std::sort (_buffer.lookup().begin(),
-		       _buffer.lookup().begin() + _buffer.lookup_used());	
-	}
-	else
-	{
-	    std::sort (_buffer.lookup().begin(),
-		       _buffer.lookup().begin() + _buffer.lookup_used(),
-		       &sorter_r);
-	}
+	if (!_reverse) _buffer.sort (std::less<lookup>());
+	else _buffer.sort (&sorter_r);
 	break;
     case mapredo::base::INT64:
 	if (!_reverse)
 	{
-	    std::sort (_buffer.lookup().begin(),
-		       _buffer.lookup().begin() + _buffer.lookup_used(),
-		       [](const lookup& left, const lookup& right)
-		       {
-			 return (atoll(left.keyvalue())
-				 < atol(right.keyvalue()));
-		       });
+	    _buffer.sort ([](const lookup& left, const lookup& right) {
+		return atoll(left.keyvalue()) < atol(right.keyvalue());
+	    });
 	}
 	else
 	{
-	    std::sort (_buffer.lookup().begin(),
-		       _buffer.lookup().begin() + _buffer.lookup_used(),
-		       [](const lookup& left, const lookup& right)
-		       {
-			 return (atoll(left.keyvalue())
-				 > atol(right.keyvalue()));
-		       });
+	    _buffer.sort ([](const lookup& left, const lookup& right) {
+		return atoll(left.keyvalue()) > atol(right.keyvalue());
+	    });
 	}
 	break;
     case mapredo::base::DOUBLE:
 	if (!_reverse)
 	{
-	    std::sort (_buffer.lookup().begin(),
-		       _buffer.lookup().begin() + _buffer.lookup_used(),
-		       [](const lookup& left, const lookup& right)
-		       {
-			 return (atof(left.keyvalue())
-				 < atof(right.keyvalue()));
-		       });
+	    _buffer.sort ([](const lookup& left, const lookup& right) {
+		return atof(left.keyvalue()) < atof(right.keyvalue());
+	    });
 	}
 	else
 	{
-	    std::sort (_buffer.lookup().begin(),
-		       _buffer.lookup().begin() + _buffer.lookup_used(),
-		       [](const lookup& left, const lookup& right)
-		       {
-			 return (atof(left.keyvalue())
-				 > atof(right.keyvalue()));
-		       });
+	    _buffer.sort ([](const lookup& left, const lookup& right) {
+		return atof(left.keyvalue()) > atof(right.keyvalue());
+	    });
 	}
 	break;
     case mapredo::base::UNKNOWN:
