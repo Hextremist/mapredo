@@ -59,7 +59,8 @@ file_merger::file_merger (file_merger&& other) :
     _reducer (other._reducer),
     _max_open_files (other._max_open_files),
     _file_prefix (std::move(other._file_prefix)),
-    _tmpfiles (std::move(other._tmpfiles))
+    _tmpfiles (std::move(other._tmpfiles)),
+    _compressor (std::move(other._compressor))
 {}
 
 file_merger::~file_merger()
