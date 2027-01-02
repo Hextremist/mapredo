@@ -40,6 +40,12 @@ public:
     }
     void pop() {_reverse ? _rqueue.pop() : _queue.pop();}
 
+    /** Would the current top be read before this reader? */
+    bool top_precedes (data_reader<T>* reader) const {
+	return _reverse ? reverse_comparison<T>()(reader, _rqueue.top())
+	                : comparison<T>()(reader, _queue.top());
+    }
+
     data_reader_queue (const data_reader_queue&) = delete;
     data_reader_queue& operator=(const data_reader_queue&) = delete;
     

@@ -91,35 +91,6 @@ private:
 	TO_OUTPUT
     };
 
-    template <class T> class key_holder {
-    public:
-	template<class U = T,
-		 typename std::enable_if<std::is_fundamental<U>::value>
-                 ::type* = nullptr>
-	U get_key (data_reader<T>& reader) {
-	    auto key = reader.next_key();
-	    if (key) return *key;
-	    throw std::runtime_error
-		("Attempted to key_handler::get_key() on an empty file");
-	}
-
-	template<class U = T,
-                 typename std::enable_if<std::is_same<U,char*>::value,
-                                         bool>::type* = nullptr>
-	char* get_key (data_reader<T>& reader) {
-	    auto key = reader.next_key();
-	    if (key)
-	    {
-		_key_copy = *key;
-		return const_cast<char*>(_key_copy.c_str());
-	    }
-	    throw std::runtime_error
-		("Attempted to key_handler::get_key() on an empty file");
-	}
-    private:
-	std::string _key_copy;
-    };
-    
     void merge_max_files (const merge_mode mode,
 			  prefered_output* alt_output = nullptr);
     void compressed_sort();

@@ -288,15 +288,13 @@ file_merger::do_merge (const merge_mode mode, prefered_output* alt_output,
 
 	const T* next_key;
 	size_t length;
-	key_holder<T> keyh;
 	auto* proc = queue.top();
-	T key (keyh.get_key(*proc));
 	queue.pop();
 
-	for(;;)
+	for (;;)
 	{
-	    while ((next_key = proc->next_key())
-		   && (*proc == key || queue.empty()))
+	    // Keep ties on this run. Switch only for a strictly earlier key.
+	    do
 	    {
 		auto line = proc->get_next_line (length);
 		if (compressed)
@@ -316,36 +314,20 @@ file_merger::do_merge (const merge_mode mode, prefered_output* alt_output,
 		}
 		else outfile.write (line, length);
 	    }
+	    while ((next_key = proc->next_key())
+		   && (queue.empty() || !queue.top_precedes (proc)));
 
-	    if (!next_key) // file emptied
+	    if (queue.empty())
 	    {
 		delete proc;
-		if (queue.empty()) break;
-		proc = queue.top();
-		key = keyh.get_key (*proc);
-		queue.pop();
-		continue;
+		break;
 	    }
 
-	    auto* nproc = queue.top();
-
-	    if (*nproc == key)
-	    {
-		queue.pop();
-		queue.push (proc);
-		proc = nproc;
-	    }
-	    else
-	    {
-		int cmp = nproc->compare (*next_key);
-		if (cmp < 0)
-		{
-		    queue.pop();
-		    queue.push (proc);
-		    proc = nproc;
-		}
-		key = keyh.get_key (*proc);
-	    }
+	    auto* next = queue.top();
+	    queue.pop();
+	    if (next_key) queue.push (proc);
+	    else delete proc;
+	    proc = next;
 	}
 
 	if (compressed && _buffer_pos > 0)

@@ -2,10 +2,13 @@
 add_executable(unittests
   buffer_trader.cpp
   data_reader.cpp
+  file_merger.cpp
   plugin.cpp
   sort_and_group.cpp
   test.cpp
   ../mapredo/directory.cpp
+  ../mapredo/file_merger.cpp
+  ../mapredo/settings.cpp
   ../mapredo/buffer_trader.cpp
   ../mapredo/settings.cpp
   ../mapredo/sorter.cpp
