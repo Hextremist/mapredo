@@ -338,6 +338,7 @@ file_merger::do_merge (const merge_mode mode, prefered_output* alt_output,
 				   _coutbuffer.get(),
 				   _coutbufpos);
 	    outfile.write (_coutbuffer.get(), _coutbufpos);
+	    _buffer_pos = 0;
 	}
 
 	outfile.close();

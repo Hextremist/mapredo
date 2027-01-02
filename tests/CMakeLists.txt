@@ -22,4 +22,9 @@ target_link_libraries(unittests
   ${CMAKE_DL_LIBS})
 include_directories(../mapredo)
 
+add_test (NAME snappy_merge COMMAND ${CMAKE_COMMAND}
+  -Dmapredo=$<TARGET_FILE:mapredo>
+  -Dnumvalue=$<TARGET_FILE:numvalue>
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/snappy_merge.cmake)
+
 add_test (all_tests unittests)
