@@ -41,3 +41,12 @@ Some of the current limitations are:
     wget https://www.gutenberg.org/files/100/100-0.txt
     cat 100-0.txt | mapredo wordcount
     cat 100-0.txt | mapredo wordcount | mapredo --sort numvalue
+
+To count words across a directory of text files in one job:
+
+    mapredo -i texts wordcount
+
+Files are read in name order. Only regular files directly inside the directory
+are included. Dotfiles, symbolic links and subdirectories are skipped. A UTF-8
+BOM is skipped at the start of each file, and the last line of one file never
+runs into the first line of the next.

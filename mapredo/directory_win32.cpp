@@ -97,7 +97,8 @@ directory::const_iterator::const_iterator (const std::string& path)
 const char*
 directory::const_iterator::operator*()
 {
-    return _dir->path().filename().c_str();
+    _filename = _dir->path().filename().c_str();
+    return _filename.c_str();
 }
 
 const directory::const_iterator&

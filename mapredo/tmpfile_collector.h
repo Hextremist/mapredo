@@ -40,6 +40,7 @@ public:
 	if (_compressed)
 	{
 	    _filename_stream << ".snappy";
+	    _compressor.reset (new compression());
             _coutbuffer.reset (new char[0x15000]);
 	}
 	_outfile.open (_filename_stream.str(), std::ofstream::binary);
