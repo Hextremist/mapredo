@@ -187,14 +187,15 @@ buffer_trader::consumer_swap (input_buffer* buffer, const size_t id)
 	return nullptr;
     case FILLED:
     {
+	input_buffer* nbuffer = _buffers[id];
+	_buffers[id] = buffer;
+	// Publish the empty buffer before waking a producer that may scan again.
+	_states[id] = WORKING;
 	bool expected = true;
 	if (_producer_scan.compare_exchange_strong(expected, false))
 	{
 	    _producer_sem.post();
 	}
-	input_buffer* nbuffer = _buffers[id];
-	_buffers[id] = buffer;
-	_states[id] = WORKING;
 	return nbuffer;
     }
     default:

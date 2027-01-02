@@ -8,15 +8,24 @@ file(WRITE "${root}/data/header" "${bom}")
 file(WRITE "${root}/data/.hidden" "skip\n")
 file(WRITE "${root}/data/nested/file" "skip\n")
 
-function(check_input input expected)
+function(check_input threads input expected)
   execute_process(
-    COMMAND "${mapredo}" -j 1 -d "${root}/work" --sort --input "${input}" "${wordcount}"
+    COMMAND "${mapredo}" -j "${threads}" -d "${root}/work" --sort --input "${input}" "${wordcount}"
+    TIMEOUT 20
     RESULT_VARIABLE status OUTPUT_VARIABLE output ERROR_VARIABLE error)
   if(NOT status EQUAL 0 OR NOT output STREQUAL expected)
-    message(FATAL_ERROR "Reading ${input} returned ${status}: ${error}\nExpected '${expected}', got '${output}'")
+    message(FATAL_ERROR "Reading ${input} with -j ${threads} returned ${status}: ${error}\nExpected '${expected}', got '${output}'")
   endif()
 endfunction()
 
-check_input("${root}/data" "blue\t2\nred\t2\n")
-check_input("${root}/data/second file" "blue\t1\n")
-check_input("${root}/empty" "")
+check_input(1 "${root}/data" "blue\t2\nred\t2\n")
+check_input(2 "${root}/data" "blue\t2\nred\t2\n")
+check_input(1 "${root}/data/second file" "blue\t1\n")
+check_input(1 "${root}/empty" "")
+
+# With one worker, each small file can send the reader back to wait for a buffer.
+file(MAKE_DIRECTORY "${root}/many")
+foreach(i RANGE 1 512)
+  file(WRITE "${root}/many/${i}" "${bom}red")
+endforeach()
+check_input(1 "${root}/many" "red\t512\n")
